@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --indigo: #1d1652;       /* stage */
+    --indigo-2: #2a2170;
+    --peri: #8b97ff;         /* Pip's body */
+    --peri-dark: #5d68e6;
+    --mint: #5ef2c2;         /* Pip's face light */
+    --sun: #ffd45c;          /* sparkles, highlights */
+    --blush: #ff8fb8;
+    --paper: #f5f4ff;        /* chat surface */
+    --ink: #1f1b3a;
+    --muted: #6c6890;
+    --line: #e2e0f5;
+    --user: #3d31c9;
+    --radius-bubble: 20px;
+    --display: "Fredoka", "Nunito", system-ui, sans-serif;
+    --body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 16px/1.55 var(--body); color: var(--ink); background: var(--indigo); }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+  .app { display: grid; grid-template-columns: minmax(300px, 38%) 1fr; height: 100%; }
+
+  /* ---------- stage ---------- */
+  .stage {
+    position: relative; overflow: hidden; color: #fff;
+    background:
+      radial-gradient(circle at 50% 58%, var(--indigo-2) 0, transparent 62%),
+      var(--indigo);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 28px 24px;
+  }
+  .stars { position: absolute; inset: 0; pointer-events: none; }
+  .stars i {
+    position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: .35;
+    animation: twinkle 4s ease-in-out infinite;
+  }
+  @keyframes twinkle { 50% { opacity: .9; transform: scale(1.6); } }
+
+  .say {
+    position: relative; max-width: 300px; min-height: 64px; margin-bottom: 8px;
+    background: #fff; color: var(--ink); border-radius: 22px; padding: 14px 18px;
+    font-weight: 600; text-align: center; box-shadow: 0 10px 30px rgba(10, 6, 40, .35);
+    transition: transform .25s;
+  }
+  .say::after {
+    content: ""; position: absolute; left: 50%; bottom: -10px; width: 20px; height: 20px;
+    background: #fff; transform: translateX(-50%) rotate(45deg); border-radius: 4px;
+  }
+  .say.pop { animation: pop .35s ease; }
+  @keyframes pop { 40% { transform: scale(1.06); } }
+
+  .pip-wrap { position: relative; width: min(340px, 80%); aspect-ratio: 1; cursor: pointer; }
+  .pip-wrap:focus-visible { outline-offset: -10px; border-radius: 50%; }
+  .pip-name { font: 600 28px/1 var(--display); margin: 0; letter-spacing: .5px; }
+  .pip-role { color: #c9c6f5; font-size: 14px; margin: 6px 0 18px; text-align: center; }
+  .stage-actions { display: flex; gap: 8px; }
+  .stage-actions button {
+    background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.22);
+    border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 600;
+  }
+  .stage-actions button:hover { background: rgba(255,255,255,.18); }
+
+  /* ---------- Pip (SVG) ---------- */
+  #pip { width: 100%; height: 100%; overflow: visible; }
+  #pip * { transform-box: fill-box; transform-origin: center; }
+  #pip .body-grp { animation: bob 3.2s ease-in-out infinite; }
+  #pip .shadow { animation: shadow 3.2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-8px); } }
+  @keyframes shadow { 50% { transform: scaleX(.85); opacity: .25; } }
+  #pip .antenna { transform-origin: 50% 100%; animation: sway 2.6s ease-in-out infinite; }
+  @keyframes sway { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+  #pip .bulb { animation: glow 1.8s ease-in-out infinite; }
+  @keyframes glow { 50% { opacity: .55; } }
+  #pip .eyes { transition: transform .12s ease-out; }
+  #pip .eye { transition: transform .08s; }
+  #pip.blink .eye { transform: scaleY(.1); }
+  #pip .arm-r { transform-origin: 15% 50%; }
+  #pip .arm-l { transform-origin: 85% 50%; }
+  #pip .mouth, #pip .eye-happy, #pip .dots, #pip .spark, #pip .sweat { opacity: 0; transition: opacity .15s; }
+  #pip .mouth.smile { opacity: 1; }
+
+  /* moods */
+  #pip.wave .arm-r { animation: wave .5s ease-in-out 4 alternate; }
+  @keyframes wave { from { transform: rotate(10deg); } to { transform: rotate(-55deg); } }
+
+  #pip.listen .tilt { transform: rotate(-7deg); transition: transform .3s; }
+  #pip.listen .eye { transform: scale(1.18); }
+  #pip .tilt { transition: transform .3s; }
+
+  #pip.think .dots { opacity: 1; }
+  #pip.think .dots circle { animation: dot 1.1s ease-in-out infinite; }
+  #pip.think .dots circle:nth-child(2) { animation-delay: .18s; }
+  #pip.think .dots circle:nth-child(3) { animation-delay: .36s; }
+  @keyframes dot { 50% { transform: translateY(-7px); opacity: .4; } }
+  #pip.think .mouth.smile { opacity: 0; } #pip.think .mouth.o { opacity: 1; }
+  #pip.think .tilt { transform: rotate(5deg); }
+
+  #pip.talk .mouth.smile { opacity: 0; } #pip.talk .mouth.talk { opacity: 1; animation: chatter .16s ease-in-out infinite alternate; }
+  @keyframes chatter { from { transform: scaleY(.35); } to { transform: scaleY(1.1); } }
+
+  #pip.happy .eye { opacity: 0; } #pip.happy .eye-happy { opacity: 1; }
+  #pip.happy .mouth.smile { opacity: 0; } #pip.happy .mouth.grin { opacity: 1; }
+  #pip.happy .spark { opacity: 1; animation: spark .9s ease-out; }
+  #pip.happy .body-grp { animation: hop .55s ease-out 2; }
+  @keyframes hop { 40% { transform: translateY(-26px) scaleY(1.04); } 70% { transform: translateY(0) scaleY(.94); } }
+  @keyframes spark { from { transform: scale(.2) rotate(0); } to { transform: scale(1) rotate(90deg); } }
+  #pip.happy .arm-r, #pip.happy .arm-l { animation: cheer .28s ease-in-out 4 alternate; }
+  @keyframes cheer { to { transform: rotate(-35deg); } }
+
+  #pip.oops .body-grp { animation: shake .45s ease-in-out 2; }
+  @keyframes shake { 25% { transform: translateX(-7px) rotate(-4deg); } 75% { transform: translateX(7px) rotate(4deg); } }
+  #pip.oops .sweat { opacity: 1; }
+  #pip.oops .mouth.smile { opacity: 0; } #pip.oops .mouth.o { opacity: 1; }
+
+  #pip.spin .tilt { animation: spin .9s cubic-bezier(.5,-0.3,.4,1.3); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- chat ---------- */
+  .chat { display: flex; flex-direction: column; min-height: 0; background: var(--paper); }
+  .chat-head {
+    display: flex; align-items: center; gap: 12px; padding: 16px 24px;
+    border-bottom: 1px solid var(--line); background: #fff;
+  }
+  .chat-head h1 { font: 600 19px/1.2 var(--display); margin: 0; }
+  .status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: #22b07d; } .dot.warn { background: #e07a00; }
+  .banner { margin: 12px 24px 0; padding: 10px 14px; border-radius: 12px; background: #fff4e0; color: #8a4b00; font-size: 14px; display: none; }
+  .banner.show { display: block; }
+
+  #log { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth; }
+  .row { display: flex; gap: 10px; align-items: flex-end; animation: rise .28s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .row.user { justify-content: flex-end; }
+  .mini { flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--indigo); display: grid; place-items: center; overflow: hidden; }
+  .mini svg { width: 34px; height: 34px; margin-top: 6px; }
+  .typing-dots { display: inline-flex; gap: 5px; padding: 4px 2px; }
+  .typing-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--peri); animation: tdot 1s ease-in-out infinite; }
+  .typing-dots i:nth-child(2) { animation-delay: .15s; } .typing-dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes tdot { 40% { transform: translateY(-6px); background: var(--peri-dark); } }
+  .bubble { max-width: min(620px, 82%); padding: 12px 16px; border-radius: var(--radius-bubble); overflow-wrap: anywhere; }
+  .user .bubble { background: var(--user); color: #fff; border-bottom-right-radius: 6px; white-space: pre-wrap; }
+  .bot .bubble { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 6px; box-shadow: 0 2px 0 var(--line); }
+  .err .bubble { background: #fff4e0; color: #8a4b00; border: 1px solid #ffd08a; }
+  .bubble p { margin: 0 0 8px; } .bubble p:last-child { margin-bottom: 0; }
+  .bubble ul, .bubble ol { margin: 4px 0 8px; padding-left: 22px; } .bubble li { margin: 3px 0; }
+  .bubble a { color: var(--user); font-weight: 600; }
+  .bubble code { background: var(--paper); padding: 1px 5px; border-radius: 5px; font-size: 14px; }
+
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+  .src {
+    font-size: 13px; text-decoration: none; color: var(--ink); background: var(--paper);
+    padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
+  }
+  .src:hover { border-color: var(--peri); }
+  .reacts { display: flex; gap: 4px; margin-left: auto; }
+  .reacts button {
+    border: 1px solid transparent; background: none; border-radius: 999px; padding: 2px 7px; font-size: 17px;
+    filter: grayscale(.6); opacity: .75; transition: transform .15s, filter .15s, opacity .15s;
+  }
+  .reacts button:hover { transform: scale(1.2); filter: none; opacity: 1; }
+  .reacts button[aria-pressed="true"] { filter: none; opacity: 1; background: #fff3c4; border-color: var(--sun); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 48px; animation: rise .3s ease-out; }
+  .chips button {
+    border: 1.5px solid var(--peri); background: #fff; color: var(--user); border-radius: 999px;
+    padding: 7px 14px; font-size: 14px; font-weight: 700; transition: transform .15s, background .15s;
+  }
+  .chips button:hover { background: #eef0ff; transform: translateY(-2px); }
+
+  .check { font-size: 12.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .check.high { background: #e3f8ef; color: #0b6b47; }
+  .check.medium { background: #eef0ff; color: #3d31c9; }
+  .check.low { background: #fff4e0; color: #8a4b00; }
+  .toasts { position: fixed; top: 18px; right: 18px; display: flex; flex-direction: column; gap: 10px; z-index: 60; }
+  .toast {
+    display: flex; gap: 10px; align-items: center; background: #fff; border: 2px solid var(--mint);
+    border-radius: 16px; padding: 12px 16px; box-shadow: 0 12px 30px rgba(29,22,82,.18);
+    font-weight: 700; animation: toastIn .35s cubic-bezier(.3,1.4,.5,1); max-width: 340px;
+  }
+  .toast span { font-size: 26px; }
+  .toast small { display: block; font-weight: 600; color: var(--muted); }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-14px) scale(.9); } }
+  .welcome { margin: auto; text-align: center; max-width: 520px; padding: 10px; }
+  .welcome h2 { font: 600 26px/1.2 var(--display); margin: 0 0 8px; }
+  .welcome p { color: var(--muted); margin: 0 0 20px; }
+  .welcome .chips { padding-left: 0; justify-content: center; }
+
+  .float-emoji { position: fixed; pointer-events: none; font-size: 22px; animation: floatUp 1s ease-out forwards; z-index: 50; }
+  @keyframes floatUp { to { transform: translate(var(--dx), -90px) scale(1.4); opacity: 0; } }
+
+  form { position: relative; display: flex; gap: 10px; padding: 14px 24px 20px; border-top: 1px solid var(--line); background: #fff; }
+  .field { flex: 1; display: flex; align-items: flex-end; border: 2px solid var(--line); border-radius: 18px; background: var(--paper); transition: border-color .15s; }
+  .field:focus-within { border-color: var(--peri); }
+  textarea:focus-visible { outline: none; }
+  textarea { flex: 1; resize: none; border: none; background: none; padding: 12px 14px; font: inherit; color: var(--ink); max-height: 160px; outline: none; }
+  .emoji-btn { border: none; background: none; font-size: 22px; padding: 8px 10px; border-radius: 12px; }
+  .emoji-btn:hover { background: #eceafd; }
+  .send {
+    border: none; border-radius: 18px; padding: 0 22px; background: var(--user); color: #fff; font-weight: 700;
+    transition: transform .12s;
+  }
+  .send:hover { transform: translateY(-1px); } .send:active { transform: scale(.96); }
+  .send:disabled { opacity: .45; cursor: default; transform: none; }
+  .picker {
+    position: absolute; bottom: 78px; left: 24px; display: none; grid-template-columns: repeat(6, 1fr); gap: 4px;
+    background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 8px; box-shadow: 0 12px 30px rgba(29,22,82,.18);
+  }
+  .picker.open { display: grid; }
+  .picker button { border: none; background: none; font-size: 22px; padding: 6px; border-radius: 10px; }
+  .picker button:hover { background: var(--paper); transform: scale(1.15); }
+
+  @media (max-width: 820px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .stage { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 14px; }
+    .pip-wrap { width: 84px; flex: none; order: -1; }
+    .say { flex: 1; max-width: none; min-height: 0; padding: 10px 12px; font-size: 14px; margin: 0; text-align: left; }
+    .say { padding-left: 16px; }
+    .say::after { left: -6px; top: 50%; bottom: auto; width: 14px; height: 14px; transform: translateY(-50%) rotate(45deg); }
+    .pip-name, .pip-role, .stage-actions { display: none; }
+    #log, .chat-head, form { padding-left: 14px; padding-right: 14px; }
+    .chips { padding-left: 0; }
+    .bubble { max-width: 88%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="app">
+  <aside class="stage" aria-label="Assistant">
+    <div class="stars" id="stars"></div>
+    <div class="say" id="say" aria-live="polite">Hi there! 👋</div>
+    <div class="pip-wrap" id="pip-wrap" role="button" tabindex="0" aria-label="Play with the assistant">
+      <svg id="pip" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="body-g" cx="38%" cy="30%" r="75%">
+            <stop offset="0" stop-color="#b9c0ff"/><stop offset=".55" stop-color="#8b97ff"/><stop offset="1" stop-color="#5d68e6"/>
+          </radialGradient>
+        </defs>
+        <ellipse class="shadow" cx="100" cy="186" rx="46" ry="7" fill="#000" opacity=".35"/>
+        <g class="body-grp">
+          <g class="tilt">
+            <g class="dots" fill="#ffd45c"><circle cx="138" cy="30" r="5"/><circle cx="152" cy="22" r="6"/><circle cx="168" cy="12" r="7"/></g>
+            <g class="antenna"><rect x="97" y="22" width="6" height="26" rx="3" fill="#5d68e6"/><circle class="bulb" cx="100" cy="20" r="9" fill="#5ef2c2"/></g>
+            <g class="arm-l"><rect x="22" y="104" width="30" height="18" rx="9" fill="#6f7af0"/></g>
+            <g class="arm-r"><rect x="148" y="104" width="30" height="18" rx="9" fill="#6f7af0"/></g>
+            <ellipse cx="100" cy="112" rx="58" ry="64" fill="url(#body-g)"/>
+            <ellipse cx="78" cy="70" rx="16" ry="8" fill="#fff" opacity=".35" transform="rotate(-25 78 70)"/>
+            <rect x="60" y="82" width="80" height="62" rx="28" fill="#1d1652"/>
+            <ellipse cx="74" cy="128" rx="7" ry="4" fill="#ff8fb8" opacity=".8"/>
+            <ellipse cx="126" cy="128" rx="7" ry="4" fill="#ff8fb8" opacity=".8"/>
+            <g class="eyes" id="eyes">
+              <ellipse class="eye" cx="84" cy="108" rx="7" ry="10" fill="#5ef2c2"/>
+              <ellipse class="eye" cx="116" cy="108" rx="7" ry="10" fill="#5ef2c2"/>
+            </g>
+            <path class="eye-happy" d="M77 110 Q84 100 91 110 M109 110 Q116 100 123 110" stroke="#5ef2c2" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path class="mouth smile" d="M91 126 Q100 134 109 126" stroke="#5ef2c2" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path class="mouth grin" d="M88 124 Q100 140 112 124 Z" fill="#5ef2c2"/>
+            <ellipse class="mouth talk" cx="100" cy="129" rx="7" ry="5" fill="#5ef2c2"/>
+            <circle class="mouth o" cx="100" cy="129" r="4" stroke="#5ef2c2" stroke-width="3" fill="none"/>
+            <path class="sweat" d="M148 70 q6 10 0 14 q-6 -4 0 -14z" fill="#9fe7ff"/>
+          </g>
+        </g>
+        <g fill="#ffd45c">
+          <path class="spark" d="M30 40 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4z"/>
+          <path class="spark" d="M170 70 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3z"/>
+          <path class="spark" d="M40 150 l3 6 l6 3 l-6 3 l-3 6 l-3 -6 l-6 -3 l6 -3z"/>
+        </g>
+      </svg>
+    </div>
+    <h2 class="pip-name" id="pip-name">Pip</h2>
+    <p class="pip-role" id="pip-role">Your guide to this website</p>
+    <div class="stage-actions">
+      <button type="button" id="new-chat">New chat</button>
+      <button type="button" id="reindex" title="Read the website again">Refresh website</button>
+    </div>
+  </aside>
+
+  <main class="chat">
+    <header class="chat-head">
+      <h1 id="title">Website assistant</h1>
+      <div class="status"><span class="dot" id="dot"></span><span id="status-text">Connecting…</span></div>
+    </header>
+    <div class="banner" id="banner"></div>
+    <div id="log">
+      <div class="welcome" id="welcome">
+        <h2 id="welcome-title">What would you like to know?</h2>
+        <p id="welcome-text">Ask about services, pricing, policies or how to get in touch.</p>
+        <div class="chips" id="starters"></div>
+      </div>
+    </div>
+    <form id="form">
+      <div class="picker" id="picker" role="menu" aria-label="Insert an emoji"></div>
+      <div class="field">
+        <button class="emoji-btn" type="button" id="emoji-btn" aria-label="Insert an emoji" aria-expanded="false">😊</button>
+        <textarea id="input" rows="1" maxlength="4000" placeholder="Type your question…" aria-label="Your message"></textarea>
+      </div>
+      <button class="send" id="send" type="submit">Send</button>
+    </form>
+  </main>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const log = $("log"), input = $("input"), send = $("send"), say = $("say");
+  const pip = $("pip"), pipWrap = $("pip-wrap"), eyes = $("eyes");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  let busy = false, siteName = "this website", pipName = "Pip", lastActivity = Date.now();
+
+  const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+  let sessionId = sessionStorage.getItem("chatbot-session") || newId();
+  sessionStorage.setItem("chatbot-session", sessionId);
+
+  // ---------- stage sparkle ----------
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement("i");
+    s.style.left = Math.random() * 100 + "%"; s.style.top = Math.random() * 100 + "%";
+    s.style.animationDelay = (Math.random() * 4).toFixed(2) + "s";
+    $("stars").appendChild(s);
+  }
+
+  // ---------- Pip's moods ----------
+  const MOODS = ["wave", "listen", "think", "talk", "happy", "oops", "spin"];
+  let moodTimer = null;
+  function mood(name, ms) {
+    clearTimeout(moodTimer);
+    pip.classList.remove(...MOODS);
+    void pip.getBoundingClientRect(); // restart CSS animations
+    if (name) pip.classList.add(name);
+    if (ms) moodTimer = setTimeout(() => pip.classList.remove(name), ms);
+  }
+  let sayTimer = null;
+  function speak(text, { keep = false } = {}) {
+    say.textContent = text;
+    say.classList.remove("pop"); void say.offsetWidth; say.classList.add("pop");
+    clearTimeout(sayTimer);
+    if (!keep) sayTimer = setTimeout(() => speak(pick(IDLE_LINES()), { keep: true }), 9000);
+  }
+  const IDLE_LINES = () => [
+    `Ask me anything about ${siteName} ✨`,
+    "I've read the whole website, so try me! 📚",
+    "Psst… you can paste a link and I'll read it 🔗",
+    `Click me if you're bored 😄`,
+  ];
+  const THINK_LINES = ["Flipping through the website… 📚", "Finding the right page… 🔎", "Connecting the dots… 🧩", "Almost there… ✨"];
+  const POKE_LINES = ["Hehe, that tickles! 😆", "Wheee! 🌀", "Boop! 👉🤖", "I'm awake, I promise! ☕", "Do a barrel roll! 🎢"];
+
+  // blinking
+  (function blinkLoop() {
+    setTimeout(() => {
+      pip.classList.add("blink");
+      setTimeout(() => pip.classList.remove("blink"), 140);
+      blinkLoop();
+    }, 2200 + Math.random() * 2800);
+  })();
+
+  // eyes follow the pointer
+  let looking = true;
+  window.addEventListener("pointermove", (e) => {
+    lastActivity = Date.now();
+    if (!looking || reduced) return;
+    const r = pipWrap.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.55);
+    const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 300);
+    eyes.style.transform = `translate(${(dx / d) * 6 * k}px, ${(dy / d) * 5 * k}px)`;
+  });
+  const lookUp = () => { looking = false; eyes.style.transform = "translate(4px,-5px)"; };
+  const lookFree = () => { looking = true; };
+
+  // playing around: click / Enter on Pip
+  let pokes = 0;
+  function poke() {
+    if (busy) return;
+    pokes++;
+    const trick = pokes % 3 === 0 ? "spin" : pick(["happy", "wave", "spin"]);
+    mood(trick, 1300);
+    speak(pick(POKE_LINES));
+    burst(pipWrap, ["⭐", "✨", "💫"]);
+  }
+  pipWrap.addEventListener("click", poke);
+  pipWrap.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); poke(); } });
+
+  // idle tricks when nobody's doing anything
+  setInterval(() => {
+    if (busy || reduced || Date.now() - lastActivity < 20000) return;
+    mood(pick(["wave", "spin", "happy"]), 1400);
+    lastActivity = Date.now();
+  }, 5000);
+
+  // ---------- safe mini markdown ----------
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function inline(s) {
+    s = esc(s);
+    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    return s;
+  }
+  function markdown(text) {
+    const out = []; let list = null; let para = [];
+    const flushPara = () => { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } };
+    const flushList = () => { if (list) { out.push(`<${list.tag}>` + list.items.map((i) => "<li>" + inline(i) + "</li>").join("") + `</${list.tag}>`); list = null; } };
+    for (const raw of text.split("\n")) {
+      const line = raw.trimEnd();
+      const ul = line.match(/^\s*[-*•]\s+(.*)$/), ol = line.match(/^\s*\d+[.)]\s+(.*)$/), h = line.match(/^#{1,6}\s+(.*)$/);
+      if (ul || ol) {
+        flushPara();
+        const tag = ul ? "ul" : "ol";
+        if (!list || list.tag !== tag) { flushList(); list = { tag, items: [] }; }
+        list.items.push((ul || ol)[1]);
+      } else if (h) { flushPara(); flushList(); out.push("<p><strong>" + inline(h[1]) + "</strong></p>"); }
+      else if (!line.trim()) { flushPara(); flushList(); }
+      else { flushList(); para.push(line); }
+    }
+    flushPara(); flushList();
+    return out.join("");
+  }
+
+  // ---------- word-by-word reveal ----------
+  function reveal(container) {
+    if (reduced) return Promise.resolve();
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const nodes = []; let n;
+    while ((n = walker.nextNode())) { nodes.push({ node: n, words: n.textContent.split(/(\s+)/) }); n.textContent = ""; }
+    const total = nodes.reduce((a, x) => a + x.words.length, 0);
+    const perTick = Math.max(1, Math.ceil(total / 90)); // whole reply in ~90 ticks max
+    return new Promise((resolve) => {
+      let i = 0, w = 0;
+      (function tick() {
+        for (let k = 0; k < perTick && i < nodes.length; k++) {
+          nodes[i].node.textContent += nodes[i].words[w++];
+          if (w >= nodes[i].words.length) { i++; w = 0; }
+        }
+        log.scrollTop = log.scrollHeight;
+        if (i < nodes.length) setTimeout(tick, 24); else resolve();
+      })();
+    });
+  }
+
+  // ---------- emoji bursts ----------
+  function burst(el, emojis) {
+    if (reduced) return;
+    const r = el.getBoundingClientRect();
+    for (let i = 0; i < 6; i++) {
+      const s = document.createElement("span");
+      s.className = "float-emoji"; s.textContent = pick(emojis);
+      s.style.left = r.left + r.width / 2 - 11 + "px"; s.style.top = r.top + r.height / 3 + "px";
+      s.style.setProperty("--dx", (Math.random() * 120 - 60).toFixed(0) + "px");
+      s.style.animationDelay = (i * 60) + "ms";
+      document.body.appendChild(s);
+      setTimeout(() => s.remove(), 1400);
+    }
+  }
+
+  // ---------- messages ----------
+  const MINI_PIP = '<svg viewBox="40 46 120 120" aria-hidden="true">' +
+    '<ellipse cx="100" cy="112" rx="58" ry="64" fill="#8b97ff"/>' +
+    '<rect x="60" y="82" width="80" height="62" rx="28" fill="#1d1652"/>' +
+    '<ellipse cx="84" cy="108" rx="7" ry="10" fill="#5ef2c2"/><ellipse cx="116" cy="108" rx="7" ry="10" fill="#5ef2c2"/>' +
+    '<path d="M91 126 Q100 134 109 126" stroke="#5ef2c2" stroke-width="4" fill="none" stroke-linecap="round"/></svg>';
+  const miniPip = () => {
+    const holder = document.createElement("div");
+    holder.className = "mini"; holder.setAttribute("aria-hidden", "true");
+    holder.innerHTML = MINI_PIP;
+    return holder;
+  };
+
+  function row(kind) {
+    $("welcome")?.remove();
+    const r = document.createElement("div");
+    r.className = "row " + kind;
+    if (kind !== "user") r.appendChild(miniPip());
+    const b = document.createElement("div");
+    b.className = "bubble"; r.appendChild(b);
+    log.appendChild(r);
+    log.scrollTop = log.scrollHeight;
+    return b;
+  }
+
+  function clearChips() { log.querySelectorAll(".chips.follow").forEach((c) => c.remove()); }
+  function chips(list, parent, cls) {
+    if (!list || !list.length) return;
+    const box = document.createElement("div");
+    box.className = "chips " + (cls || "");
+    for (const q of list) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = q;
+      b.addEventListener("click", () => ask(q));
+      box.appendChild(b);
+    }
+    parent.appendChild(box);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  const CHECK_TEXT = {
+    high: "✅ Checked against the website",
+    medium: "🔎 Based on the website",
+    low: "⚠️ Some details aren't confirmed by the website",
+  };
+  function addMeta(bubble, sources, verification) {
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    if (verification && CHECK_TEXT[verification.confidence]) {
+      const c = document.createElement("span");
+      c.className = "check " + verification.confidence;
+      c.textContent = CHECK_TEXT[verification.confidence];
+      if (verification.revised) c.title = "Pip corrected details the website doesn't support before replying.";
+      if (verification.unsupported && verification.unsupported.length) c.title = "Not confirmed: " + verification.unsupported.join(", ");
+      meta.appendChild(c);
+    }
+    for (const src of (sources || []).slice(0, 4)) {
+      if (!/^https?:\/\//.test(src.url)) continue;
+      const a = document.createElement("a");
+      a.className = "src"; a.href = src.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = "📄 " + (src.title || src.url).split(" – ")[0].split(" | ")[0];
+      a.title = src.url;
+      meta.appendChild(a);
+    }
+    const reacts = document.createElement("div");
+    reacts.className = "reacts";
+    const REACTIONS = [
+      { e: "👍", label: "Helpful", mood: "happy", line: "Yay, glad that helped! 🎉", burst: ["👍", "🎉", "✨"] },
+      { e: "😍", label: "Love it", mood: "happy", line: "Aww, you're making me blush! 😊", burst: ["💖", "😍", "✨"] },
+      { e: "🤔", label: "Not clear", mood: "listen", line: "Hmm, want me to explain it another way? Just ask! 🙂", burst: ["🤔", "💭"] },
+    ];
+    for (const r of REACTIONS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = r.e; b.title = r.label;
+      b.setAttribute("aria-label", r.label); b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => {
+        const on = b.getAttribute("aria-pressed") !== "true";
+        reacts.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false"));
+        b.setAttribute("aria-pressed", String(on));
+        if (!on) return;
+        burst(b, r.burst); mood(r.mood, 1600); speak(r.line);
+      });
+      reacts.appendChild(b);
+    }
+    meta.appendChild(reacts);
+    bubble.appendChild(meta);
+  }
+
+  // ---------- events from the backend (lead saved, call booked) ----------
+  const EVENT_UI = {
+    lead_saved: (e) => ({ icon: "🎯", title: e.created ? "Details saved" : "Details updated",
+      sub: `Reference ${e.reference}`, say: "Got it! Your details are saved 🎯", burst: ["🎯", "✨", "🙌"] }),
+    call_booked: (e) => ({ icon: "📅", title: "Call booked!", sub: `${e.when} · ${e.reference}`,
+      say: "Your call is booked! See you there 📅🎉", burst: ["📅", "🎉", "🥳"] }),
+  };
+  function toast(ui) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    const icon = document.createElement("span"); icon.textContent = ui.icon;
+    const text = document.createElement("div"); text.textContent = ui.title;
+    const sub = document.createElement("small"); sub.textContent = ui.sub; text.appendChild(sub);
+    t.append(icon, text);
+    $("toasts").appendChild(t);
+    setTimeout(() => t.remove(), 6000);
+  }
+  function celebrate(events) {
+    for (const e of events) {
+      const make = EVENT_UI[e.type];
+      if (!make) continue;
+      const ui = make(e);
+      toast(ui); mood("happy", 1800); speak(ui.say); burst(pipWrap, ui.burst);
+    }
+  }
+
+  // ---------- asking ----------
+  let thinkTimer = null;
+  async function ask(text) {
+    text = text.trim();
+    if (!text || busy) return;
+    busy = true; send.disabled = true; lastActivity = Date.now();
+    clearChips();
+    row("user").textContent = text;
+    input.value = ""; autosize(); closePicker();
+
+    mood("think"); lookUp();
+    const typing = row("bot");
+    typing.innerHTML = '<span class="typing-dots" aria-label="Pip is typing"><i></i><i></i><i></i></span>';
+    let t = 0; speak(THINK_LINES[0], { keep: true });
+    thinkTimer = setInterval(() => speak(THINK_LINES[++t % THINK_LINES.length], { keep: true }), 2300);
+
+    let data = {}, ok = false;
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, message: text }),
+      });
+      data = await res.json().catch(() => ({}));
+      ok = res.ok;
+      if (!ok) data.error = typeof data.detail === "string" ? data.detail : `The request failed (${res.status}).`;
+    } catch {
+      data.error = "Can't reach the chatbot server. Check that it's running, then try again.";
+    }
+    clearInterval(thinkTimer); lookFree();
+    typing.parentElement.remove();
+
+    if (!ok) {
+      mood("oops", 1500); speak("Oops, something went wrong 😵‍💫");
+      const b = row("err"); b.parentElement.classList.add("err"); b.textContent = data.error;
+    } else {
+      const b = row("bot");
+      const body = document.createElement("div");
+      body.innerHTML = markdown(data.reply || "");
+      b.appendChild(body);
+      mood("talk"); speak("Here's what I found ✨", { keep: true });
+      await reveal(body);
+      addMeta(b, data.sources, data.verification);
+      celebrate(data.events || []);
+      chips(data.followups, log, "follow");
+      if (!(data.events || []).length) { mood("happy", 1200); speak(pick(["Anything else? 😊", "Happy to dig deeper! 🔍", "What's next? 🚀"])); }
+    }
+    busy = false; send.disabled = false; input.focus();
+  }
+
+  // ---------- input ----------
+  function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; }
+  let typingTimer = null;
+  input.addEventListener("input", () => {
+    autosize(); lastActivity = Date.now();
+    if (busy) return;
+    if (!pip.classList.contains("listen")) { mood("listen"); speak("I'm all ears 👂", { keep: true }); }
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => { if (!busy) { mood(null); speak(pick(IDLE_LINES()), { keep: true }); } }, 2500);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); }
+  });
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
+
+  // emoji picker
+  const picker = $("picker"), emojiBtn = $("emoji-btn");
+  for (const e of ["😊", "😂", "👍", "🙏", "🎉", "🤔", "😍", "🔥", "💡", "🚀", "❤️", "👋"]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = e; b.setAttribute("role", "menuitem"); b.setAttribute("aria-label", "Insert " + e);
+    b.addEventListener("click", () => {
+      const at = input.selectionStart ?? input.value.length;
+      input.value = input.value.slice(0, at) + e + input.value.slice(at);
+      input.focus(); input.selectionStart = input.selectionEnd = at + e.length;
+      autosize(); closePicker();
+    });
+    picker.appendChild(b);
+  }
+  function closePicker() { picker.classList.remove("open"); emojiBtn.setAttribute("aria-expanded", "false"); }
+  emojiBtn.addEventListener("click", () => {
+    const open = !picker.classList.contains("open");
+    picker.classList.toggle("open", open); emojiBtn.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (e) => { if (!picker.contains(e.target) && e.target !== emojiBtn) closePicker(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePicker(); });
+
+  // ---------- header actions ----------
+  $("new-chat").addEventListener("click", async () => {
+    await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: sessionId }) }).catch(() => {});
+    sessionId = newId(); sessionStorage.setItem("chatbot-session", sessionId);
+    location.reload();
+  });
+  $("reindex").addEventListener("click", async () => {
+    await fetch("/api/reindex", { method: "POST" }).catch(() => {});
+    mood("spin", 1000); speak("Re-reading the website… 📖");
+    refreshStatus();
+  });
+
+  // ---------- status ----------
+  let greeted = false;
+  async function refreshStatus() {
+    try {
+      const s = await (await fetch("/api/status")).json();
+      siteName = s.site_name; pipName = s.avatar_name || "Pip";
+      $("title").textContent = s.site_name;
+      $("pip-name").textContent = pipName;
+      $("pip-role").textContent = `Your guide to ${s.site_name}`;
+      pipWrap.setAttribute("aria-label", `Play with ${pipName}`);
+      document.title = `${pipName} · ${s.site_name} assistant`;
+      const starters = $("starters");
+      if (starters && !starters.childElementCount) chips(s.suggestions, starters);
+      if (starters) starters.parentElement.querySelector("h2").textContent = `What would you like to know about ${s.site_name}?`;
+      if (!greeted) { greeted = true; mood("wave", 2200); speak(`Hi! I'm ${pipName} 👋 Ask me anything about ${s.site_name}.`); }
+
+      const dot = $("dot"); dot.className = "dot";
+      let text;
+      if (s.state === "ready") { text = `${s.pages} pages read`; dot.classList.add("ok"); }
+      else if (s.state === "error") { text = s.error || "Couldn't read the website"; dot.classList.add("warn"); }
+      else text = "Reading the website…";
+      $("status-text").textContent = text;
+      const banner = $("banner");
+      if (!s.api_key_configured) {
+        banner.textContent = "No AI key is set. Add ANTHROPIC_API_KEY (Claude) or GEMINI_API_KEY (Gemini) to the project's .env file and restart the server; until then the assistant can't answer.";
+        banner.classList.add("show");
+      } else banner.classList.remove("show");
+      if (s.state === "indexing" || s.state === "idle") setTimeout(refreshStatus, 1500);
+    } catch { $("status-text").textContent = "Server unreachable"; mood("oops", 1500); }
+  }
+  refreshStatus();
+  input.focus();
+})();
+</script>
+</body>
+</html>

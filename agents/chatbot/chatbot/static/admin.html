@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Chatbot inbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --indigo: #1d1652;
+    --accent: #3d31c9;
+    --accent-soft: #eef0ff;
+    --paper: #f7f6fd;
+    --card: #ffffff;
+    --ink: #1f1b3a;
+    --muted: #6c6890;
+    --line: #e4e2f3;
+    --hot: #c2341b;     --hot-bg: #fdeae5;
+    --warm: #9a5b00;    --warm-bg: #fff3d6;
+    --nurture: #2f6f4e; --nurture-bg: #e3f4ea;
+    --cold: #5f5b78;    --cold-bg: #eceaf4;
+    --font: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--paper); }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #8b97ff; outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  header {
+    background: var(--indigo); color: #fff;
+    padding: 18px clamp(16px, 4vw, 40px);
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 800; }
+  header .site { color: #c9c6f2; font-weight: 600; }
+  header .spacer { flex: 1; }
+  header label.toggle { display: flex; align-items: center; gap: 8px; color: #dcdaf7; font-size: 14px; }
+  .btn {
+    border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; font-weight: 700;
+    background: var(--accent); color: #fff;
+  }
+  .btn.ghost { background: transparent; border-color: rgba(255,255,255,.35); color: #fff; }
+  .btn.plain { background: var(--card); border-color: var(--line); color: var(--ink); }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  main { padding: 24px clamp(16px, 4vw, 40px) 60px; max-width: 1400px; margin: 0 auto; }
+
+  /* sign-in */
+  .signin { max-width: 440px; margin: 10vh auto 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+  .signin h2 { margin: 0 0 6px; font-size: 20px; }
+  .signin p { margin: 0 0 18px; color: var(--muted); }
+  .signin input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; }
+  .error { color: var(--hot); font-weight: 600; margin: 0 0 12px; }
+
+  /* summary + tabs */
+  .tabs { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .tab {
+    flex: 1 1 200px; text-align: left; background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 18px; color: var(--ink);
+  }
+  .tab .count { display: block; font-size: 30px; font-weight: 800; line-height: 1.1; }
+  .tab .label { font-weight: 700; }
+  .tab .sub { display: block; color: var(--muted); font-size: 13px; }
+  .tab[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .toolbar input[type=search] { flex: 1 1 260px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+  .toolbar .updated { color: var(--muted); font-size: 13px; }
+
+  /* table */
+  .table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 860px; }
+  th, td { text-align: left; padding: 11px 14px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { font-size: 13px; color: var(--muted); font-weight: 700; background: #fbfaff; position: sticky; top: 0; }
+  tbody tr.row { cursor: pointer; }
+  tbody tr.row:hover { background: #faf9ff; }
+  tbody tr.row[aria-expanded="true"] { background: var(--accent-soft); }
+  tr.detail td { background: #fcfbff; padding: 16px 18px 20px; }
+  td .main { font-weight: 700; }
+  td .sub { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  td.clip { max-width: 280px; }
+  .ref { font-weight: 800; color: var(--accent); white-space: nowrap; }
+
+  .pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .pill.Hot { color: var(--hot); background: var(--hot-bg); }
+  .pill.Warm { color: var(--warm); background: var(--warm-bg); }
+  .pill.Nurture { color: var(--nurture); background: var(--nurture-bg); }
+  .pill.Disqualified, .pill.muted { color: var(--cold); background: var(--cold-bg); }
+  .pill.ok { color: var(--nurture); background: var(--nurture-bg); }
+  .pill.warn { color: var(--warm); background: var(--warm-bg); }
+
+  .score { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .bar { width: 70px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 28px; }
+  .detail-grid h4 { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+  .detail-grid p { margin: 0; overflow-wrap: anywhere; }
+  .reasons { list-style: none; margin: 0; padding: 0; }
+  .reasons li { display: flex; gap: 8px; }
+  .reasons .pts { width: 34px; font-weight: 800; }
+  .reasons .zero { color: var(--muted); }
+  .transcript {
+    white-space: pre-wrap; font-family: var(--font); margin: 6px 0 0; padding: 12px 14px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; max-height: 320px; overflow: auto; font-size: 14px;
+  }
+
+  .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
+  .empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 12px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    tbody tr.row { transition: background-color .15s; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Chatbot inbox</h1>
+  <span class="site" id="site-name"></span>
+  <span class="spacer"></span>
+  <label class="toggle" id="all-toggle" hidden>
+    <input type="checkbox" id="all-sites"> Show every bot
+  </label>
+  <button class="btn ghost" id="sign-out" hidden>Sign out</button>
+</header>
+
+<main>
+  <section class="signin" id="signin" hidden>
+    <h2>Sign in</h2>
+    <p>Enter the admin key (<code>ADMIN_API_KEY</code> in <code>.env</code>) to see leads and booked calls from the chatbot.</p>
+    <form id="signin-form">
+      <p class="error" id="signin-error" role="alert" hidden></p>
+      <label class="sr-only" for="key">Admin key</label>
+      <input id="key" type="password" autocomplete="current-password" placeholder="Admin key" required>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <section id="inbox" hidden>
+    <div class="tabs" role="tablist" aria-label="Chatbot records">
+      <button class="tab" role="tab" id="tab-leads" data-view="leads" aria-selected="true">
+        <span class="count" id="count-leads">–</span>
+        <span class="label">Leads</span>
+        <span class="sub" id="sub-leads">&nbsp;</span>
+      </button>
+      <button class="tab" role="tab" id="tab-bookings" data-view="bookings" aria-selected="false">
+        <span class="count" id="count-bookings">–</span>
+        <span class="label">Booked calls</span>
+        <span class="sub" id="sub-bookings">&nbsp;</span>
+      </button>
+    </div>
+
+    <div class="toolbar">
+      <label class="sr-only" for="filter">Search</label>
+      <input type="search" id="filter" placeholder="Search by name, email, phone or text">
+      <button class="btn plain" id="refresh">Refresh</button>
+      <button class="btn plain" id="export">Download CSV</button>
+      <span class="updated" id="updated" aria-live="polite"></span>
+    </div>
+
+    <div class="table-wrap" role="tabpanel" aria-labelledby="tab-leads" id="panel"></div>
+    <p class="note">Click a row to see full details. The list refreshes every 30 seconds.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const KEY_STORE = "chatbot-admin-key";
+  const state = { key: sessionStorage.getItem(KEY_STORE) || "", view: "leads", data: { leads: [], bookings: [] }, open: new Set() };
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- helpers ----------
+  function el(tag, attrs = {}, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else n.setAttribute(k, v);
+    }
+    for (const k of kids) if (k != null) n.append(k);
+    return n;
+  }
+  const dash = (v) => (v == null || v === "" ? "—" : String(v));
+  function when(iso, opts) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    return isNaN(d) ? iso : d.toLocaleString(undefined, opts || { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  }
+  function ago(iso) {
+    const s = (Date.now() - new Date(iso)) / 1000;
+    if (!isFinite(s)) return "";
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    return Math.floor(s / 86400) + " d ago";
+  }
+  function contactCell(r) {
+    return el("td", {}, el("div", { class: "main", text: dash(r.name) }),
+      el("div", { class: "sub", text: [r.email, r.phone].filter(Boolean).join(" · ") || "No contact" }));
+  }
+  function field(label, value) {
+    return el("div", {}, el("h4", { text: label }), el("p", { text: dash(value) }));
+  }
+
+  // ---------- data ----------
+  async function api(path) {
+    const all = $("all-sites").checked ? "?all_sites=true" : "";
+    const res = await fetch(path + all, { headers: { "X-Admin-Key": state.key } });
+    if (res.status === 401) throw Object.assign(new Error("That key doesn't match ADMIN_API_KEY in .env."), { auth: true });
+    if (res.status === 503) throw Object.assign(new Error("ADMIN_API_KEY isn't set in .env. Add it and restart the chatbot."), { auth: true });
+    if (!res.ok) throw new Error("The server returned " + res.status + ".");
+    return res.json();
+  }
+
+  async function load() {
+    $("refresh").disabled = true;
+    try {
+      const [l, b] = await Promise.all([api("/api/admin/leads"), api("/api/admin/bookings")]);
+      state.data = { leads: l.leads, bookings: b.bookings };
+      showInbox();
+      render();
+      $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+    } catch (err) {
+      if (err.auth) { signOut(err.message); return; }
+      $("updated").textContent = "Couldn't refresh: " + err.message;
+    } finally {
+      $("refresh").disabled = false;
+    }
+  }
+
+  // ---------- summary ----------
+  function summary() {
+    const { leads, bookings } = state.data;
+    $("count-leads").textContent = leads.length;
+    const hot = leads.filter((l) => l.category === "Hot").length;
+    const warm = leads.filter((l) => l.category === "Warm").length;
+    $("sub-leads").textContent = `${hot} hot · ${warm} warm`;
+    $("count-bookings").textContent = bookings.length;
+    const upcoming = bookings.filter((b) => b.status === "booked" && new Date(b.slot_start) > new Date()).length;
+    $("sub-bookings").textContent = `${upcoming} upcoming`;
+  }
+
+  // ---------- views ----------
+  const VIEWS = {
+    leads: {
+      empty: ["No leads yet", "When a visitor agrees to share their details in the chat, they appear here."],
+      head: ["Ref", "Visitor", "Needs", "Budget", "Timeline", "Score", "Updated"],
+      text: (r) => [r.name, r.email, r.phone, r.company, r.requirement, r.budget, r.timeline, r.category, r.notes].join(" "),
+      row: (r) => [
+        el("td", { class: "ref", text: "L-" + r.id }),
+        contactCell(r),
+        el("td", { class: "clip", text: dash(r.requirement) }),
+        el("td", { text: dash(r.budget) }),
+        el("td", { text: dash(r.timeline) }),
+        el("td", {}, el("div", { class: "score" },
+          el("span", { class: "pill " + r.category, text: r.category }),
+          el("span", { class: "bar", "aria-hidden": "true" }, Object.assign(document.createElement("i"), { style: `width:${r.score}%` })),
+          el("span", { text: r.score }))),
+        el("td", { title: when(r.updated_at), text: ago(r.updated_at) }),
+      ],
+      detail: (r) => el("div", { class: "detail-grid" },
+        field("Company", r.company),
+        field("Purchase intent", r.purchase_intent),
+        field("Notes", r.notes),
+        field("Bot", r.site),
+        field("First seen", when(r.created_at)),
+        field("Consent to contact", r.consent ? "Yes" : "No"),
+        el("div", {}, el("h4", { text: `Score: ${r.score} / 100` }),
+          el("ul", { class: "reasons" }, ...(r.score_reasons || []).map((x) =>
+            el("li", {}, el("span", { class: "pts" + (x.points ? "" : " zero"), text: "+" + x.points }), el("span", { text: x.reason })))))),
+      csv: ["id", "name", "email", "phone", "company", "requirement", "budget", "timeline", "purchase_intent", "notes", "score", "category", "consent", "site", "created_at", "updated_at"],
+    },
+    bookings: {
+      empty: ["No calls booked yet", "When a visitor books a call or asks to talk to the team, it appears here."],
+      head: ["Ref", "Visitor", "Call time", "What they need", "Reach by", "Team alerted", "Booked"],
+      text: (r) => [r.name, r.email, r.phone, r.topic, r.summary, r.preferred_channel, r.transcript].join(" "),
+      row: (r) => {
+        const past = new Date(r.slot_start) < new Date();
+        return [
+          el("td", { class: "ref", text: "C-" + r.id }),
+          contactCell(r),
+          el("td", {}, el("div", { class: "main", text: when(r.slot_start, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) }),
+            el("div", { class: "sub", text: past ? "Past" : "Upcoming" })),
+          el("td", { class: "clip" }, el("div", { class: "main", text: dash(r.topic) }),
+            r.summary ? el("div", { class: "sub", text: r.summary }) : null),
+          el("td", { text: dash(r.preferred_channel) }),
+          el("td", {}, el("span", { class: "pill " + (r.notified ? "ok" : "warn"), text: r.notified ? "Yes" : "Not yet" })),
+          el("td", { title: when(r.created_at), text: ago(r.created_at) }),
+        ];
+      },
+      detail: (r) => el("div", {},
+        el("div", { class: "detail-grid" },
+          field("What they need", r.summary), field("Status", r.status),
+          field("Call time (as stored)", r.slot_start), field("Bot", r.site), field("Booked at", when(r.created_at))),
+        el("h4", { style: "margin:16px 0 0;font-size:13px;color:var(--muted)", text: "Chat so far" }),
+        el("pre", { class: "transcript", text: (r.transcript || "").trim() || "Not recorded for this booking." })),
+      csv: ["id", "name", "email", "phone", "slot_start", "topic", "summary", "preferred_channel", "notified", "status", "site", "created_at", "transcript"],
+    },
+  };
+
+  function visibleRows() {
+    const q = $("filter").value.trim().toLowerCase();
+    const v = VIEWS[state.view];
+    return state.data[state.view].filter((r) => !q || v.text(r).toLowerCase().includes(q));
+  }
+
+  function render() {
+    summary();
+    const v = VIEWS[state.view];
+    const panel = $("panel");
+    panel.setAttribute("aria-labelledby", "tab-" + state.view);
+    const rows = visibleRows();
+    if (!rows.length) {
+      const [title, hint] = $("filter").value.trim() ? ["Nothing matches that search", "Try a different name, email or word."] : v.empty;
+      panel.replaceChildren(el("div", { class: "empty" }, el("strong", { text: title }), hint));
+      return;
+    }
+    const tbody = el("tbody");
+    for (const r of rows) {
+      const id = state.view + r.id;
+      const open = state.open.has(id);
+      const tr = el("tr", { class: "row", tabindex: "0", "aria-expanded": String(open) }, ...v.row(r));
+      const toggle = () => { open ? state.open.delete(id) : state.open.add(id); render(); };
+      tr.addEventListener("click", toggle);
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+      tbody.append(tr);
+      if (open) tbody.append(el("tr", { class: "detail" }, el("td", { colspan: String(v.head.length) }, v.detail(r))));
+    }
+    panel.replaceChildren(el("table", {},
+      el("thead", {}, el("tr", {}, ...v.head.map((h) => el("th", { scope: "col", text: h })))), tbody));
+  }
+
+  function exportCsv() {
+    const v = VIEWS[state.view];
+    const cell = (x) => {
+      let s = x == null ? "" : String(x);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   // stop spreadsheet formula injection
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    const lines = [v.csv.join(","), ...visibleRows().map((r) => v.csv.map((k) => cell(r[k])).join(","))];
+    const url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv" }));
+    const a = el("a", { href: url, download: `chatbot-${state.view}-${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  // ---------- sign in / out ----------
+  function showInbox() {
+    $("signin").hidden = true; $("inbox").hidden = false;
+    $("sign-out").hidden = false; $("all-toggle").hidden = false;
+  }
+  function signOut(message) {
+    state.key = ""; sessionStorage.removeItem(KEY_STORE);
+    $("inbox").hidden = true; $("sign-out").hidden = true; $("all-toggle").hidden = true;
+    $("signin").hidden = false;
+    $("signin-error").hidden = !message; $("signin-error").textContent = message || "";
+    $("key").value = ""; $("key").focus();
+  }
+
+  $("signin-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    state.key = $("key").value.trim();
+    sessionStorage.setItem(KEY_STORE, state.key);
+    load();
+  });
+  $("sign-out").addEventListener("click", () => signOut());
+  $("refresh").addEventListener("click", load);
+  $("export").addEventListener("click", exportCsv);
+  $("filter").addEventListener("input", render);
+  $("all-sites").addEventListener("change", load);
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+    state.view = t.dataset.view;
+    document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
+    render();
+  }));
+  setInterval(() => { if (state.key && !document.hidden) load(); }, 30000);
+
+  fetch("/api/status").then((r) => r.json()).then((s) => {
+    $("site-name").textContent = s.site_name;
+    document.title = "Chatbot inbox · " + s.site_name;
+  }).catch(() => {});
+
+  if (state.key) load(); else signOut();
+})();
+</script>
+</body>
+</html>
