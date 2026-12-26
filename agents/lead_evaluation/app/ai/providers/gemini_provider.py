@@ -76,7 +76,12 @@ class GeminiProvider(LLMProvider):
         self.client = genai.Client(
             api_key=settings.GEMINI_API_KEY,
             http_options=types.HttpOptions(
-                timeout=settings.LLM_TIMEOUT_SECONDS * 1000
+                timeout=settings.LLM_TIMEOUT_SECONDS * 1000,
+                retry_options=types.HttpRetryOptions(
+                    attempts=3,
+                    initial_delay=1,
+                    http_status_codes=[500, 502, 503, 504],
+                ),
             ),
         )
 
@@ -120,10 +125,14 @@ class GeminiProvider(LLMProvider):
                 "Gemini returned invalid structured evaluation data."
             ) from None
 
-        except Exception:
+        except Exception as exc:
             # Provider SDK exceptions can include request/response metadata.
-            # Log only a fixed message; never expose raw exception details.
-            logger.error("Gemini evaluation request failed.")
+            # Log only the error type and status, never the raw details.
+            logger.error(
+                "Gemini evaluation request failed (%s, status=%s).",
+                type(exc).__name__,
+                getattr(exc, "code", None),
+            )
             raise RuntimeError(
                 "Gemini evaluation request failed."
             ) from None
